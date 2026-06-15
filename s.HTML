@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Game</title>
+
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    background: #030712;
+  }
+
+  #ui {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.5);
+    padding: 10px 20px;
+    border-radius: 10px;
+    color: white;
+    text-align: center;
+    z-index: 10;
+  }
+
+  #scoreboard {
+    margin-top: 8px;
+  }
+
+  #speedRange {
+    width: 150px;
+  }
+
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+  <div>
+    <label>Speed:</label>
+    <input type="range" id="speedRange" min="5" max="25" value="10">
+    <span id="speedValue">10</span>
+  </div>
+
+  <div id="scoreboard">
+    <span id="score">Score: 0</span> |
+    <span id="highScore">High Score: 0</span>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  let box = 20;
+  let snake = [];
+  let food = {};
+  let score = 0;
+  let highScore = localStorage.getItem("snake_highScore") || 0;
+  let direction = "RIGHT";
+  let game;
+  let speed = 10;
+  let gameOver = false;
+
+  const speedRange = document.getElementById("speedRange");
+  const speedValue = document.getElementById("speedValue");
+
+  document.getElementById("highScore").innerText =
+    "High Score: " + highScore;
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  speedRange.addEventListener("input", () => {
+    speed = parseInt(speedRange.value);
+    speedValue.innerText = speed;
+
+    if (!gameOver) {
+      clearInterval(game);
+      game = setInterval(draw, 1000 / speed);
+    }
+  });
+
+  function initGame() {
+    snake = [
+      {
+        x: box * 5,
+        y: box * 5
+      }
+    ];
+
+    score = 0;
+    direction = "RIGHT";
+    gameOver = false;
+
+    document.getElementById("score").innerText =
+      "Score: " + score;
+
+    createFood();
+
+    clearInterval(game);
+    game = setInterval(draw, 1000 / speed);
+  }
+
+  function createFood() {
+    food = {
+      x: Math.floor(Math.random() * (canvas.width / box)) * box,
+      y: Math.floor(Math.random() * (canvas.height / box)) * box
+    };
+  }
+
+  document.addEventListener("keydown", changeDirection);
+
+  function changeDirection(event) {
+    const key = event.key;
+
+    if (key === "ArrowLeft" && direction !== "RIGHT") {
+      direction = "LEFT";
+    }
+
+    if (key === "ArrowUp" && direction !== "DOWN") {
+      direction = "UP";
+    }
+
+    if (key === "ArrowRight" && direction !== "LEFT") {
+      direction = "RIGHT";
+    }
+
+    if (key === "ArrowDown" && direction !== "UP") {
+      direction = "DOWN";
+    }
+
+    if (key === " " && gameOver) {
+      initGame();
+    }
+  }
+
+  function collision(head, snakeArray) {
+    for (let i = 0; i < snakeArray.length; i++) {
+      if (
+        head.x === snakeArray[i].x &&
+        head.y === snakeArray[i].y
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function drawBackground() {
+    ctx.fillStyle = "#030712";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function drawSnake() {
+    for (let i = 0; i < snake.length; i++) {
+
+      if (i === 0) {
+        ctx.fillStyle = "#00ff99";
+      } else {
+        ctx.fillStyle = "#00ccff";
+      }
+
+      ctx.fillRect(
+        snake[i].x,
+        snake[i].y,
+        box,
+        box
+      );
+
+      ctx.strokeStyle = "#03131d";
+      ctx.strokeRect(
+        snake[i].x,
+        snake[i].y,
+        box,
+        box
+      );
+    }
+  }
+
+  function drawFood() {
+    ctx.fillStyle = "#ff007f";
+
+    ctx.beginPath();
+
+    ctx.arc(
+      food.x + box / 2,
+      food.y + box / 2,
+      box / 2.5,
+      0,
+      Math.PI * 2
+    );
+
+    ctx.fill();
+  }
+
+  function draw() {
+
+    drawBackground();
+
+    drawSnake();
+
+    drawFood();
+
+    let snakeX = snake[0].x;
+    let snakeY = snake[0].y;
+
+    if (direction === "LEFT") snakeX -= box;
+    if (direction === "UP") snakeY -= box;
+    if (direction === "RIGHT") snakeX += box;
+    if (direction === "DOWN") snakeY += box;
+
+    if (
+      snakeX === food.x &&
+      snakeY === food.y
+    ) {
+
+      score++;
+
+      document.getElementById("score").innerText =
+        "Score: " + score;
+
+      if (score > highScore) {
+        highScore = score;
+
+        localStorage.setItem(
+          "snake_highScore",
+          highScore
+        );
+
+        document.getElementById("highScore").innerText =
+          "High Score: " + highScore;
+      }
+
+      createFood();
+
+    } else {
+      snake.pop();
+    }
+
+    const newHead = {
+      x: snakeX,
+      y: snakeY
+    };
+
+    if (
+      snakeX < 0 ||
+      snakeY < 0 ||
+      snakeX >= canvas.width ||
+      snakeY >= canvas.height ||
+      collision(newHead, snake)
+    ) {
+
+      clearInterval(game);
+
+      gameOver = true;
+
+      showGameOver();
+
+      return;
+    }
+
+    snake.unshift(newHead);
+  }
+
+  function showGameOver() {
+
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    ctx.fillStyle = "white";
+
+    ctx.font = "40px Arial";
+    ctx.textAlign = "center";
+
+    ctx.fillText(
+      "GAME OVER",
+      canvas.width / 2,
+      canvas.height / 2 - 30
+    );
+
+    ctx.font = "24px Arial";
+
+    ctx.fillText(
+      "Score: " + score,
+      canvas.width / 2,
+      canvas.height / 2 + 10
+    );
+
+    ctx.fillText(
+      "Press SPACE to Restart",
+      canvas.width / 2,
+      canvas.height / 2 + 50
+    );
+  }
+
+  initGame();
+</script>
+
+</body>
+</html>
